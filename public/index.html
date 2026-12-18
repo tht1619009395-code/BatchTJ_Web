@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BatchTJ Web · 同济绳网 Canvas 课堂批量签到</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <!-- 轻量 jsQR 兜底（当浏览器不支持原生 BarcodeDetector 时自动启用） -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+</head>
+<body>
+  <div class="atmosphere"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">TJ</div>
+        <div>
+          <h1>BatchTJ Web <span class="pill">同济绳网</span></h1>
+          <p class="subtitle">同济 Canvas 课堂无状态并发批量签到 · 账号仅存于本机浏览器</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="segmented" id="themeSwitcher" role="group" aria-label="外观模式">
+          <button data-theme="light">浅色</button>
+          <button data-theme="dark">深色</button>
+          <button data-theme="system" class="active">跟随</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace-grid">
+      <!-- 左栏：账号与分组管理 -->
+      <section class="card panel-accounts">
+        <div class="section-header">
+          <div class="section-title">
+            <span class="accent-bar"></span>
+            <h2>签到账号</h2>
+            <span class="badge" id="accountStatsBadge">0 / 0 已选</span>
+          </div>
+          <div class="header-btns">
+            <button class="btn btn-soft" id="btnImportJson" title="导入 BatchTJ JSON 或单条 Cookie">导入 JSON</button>
+            <button class="btn btn-soft" id="btnExportJson" title="复制 BatchTJ JSON 至剪贴板">导出</button>
+            <button class="btn btn-primary" id="btnAddAccount">+ 添加</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input type="search" id="accountSearch" class="input" placeholder="搜索账号名或分组…" />
+          <div class="toolbar-row">
+            <div class="chip-group" id="groupFilterBar"></div>
+            <div class="mini-actions">
+              <button class="link-btn" id="btnSelectAll">全选</button>
+              <button class="link-btn" id="btnDeselectAll">取消</button>
+              <button class="link-btn accent" id="btnVerifySelected">批量校验</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="accountList" class="account-list"></div>
+      </section>
+
+      <!-- 右栏：扫码 / 识码 & 批量签到结果 -->
+      <div class="right-column">
+        <section class="card panel-sign">
+          <div class="section-header">
+            <div class="section-title">
+              <span class="accent-bar"></span>
+              <h2>扫码批量签到</h2>
+              <span class="badge">无状态防串号</span>
+            </div>
+            <div class="header-btns">
+              <button class="btn btn-soft" id="btnToggleCamera">开启摄像头</button>
+              <label class="btn btn-soft file-btn">
+                上传二维码图
+                <input type="file" id="qrFileInput" accept="image/*" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div id="cameraBox" class="camera-box hidden">
+            <video id="cameraVideo" playsinline muted></video>
+            <div class="viewfinder"></div>
+            <span class="camera-tip">对准同济 Canvas 课堂签到二维码</span>
+          </div>
+
+          <div id="dropZone" class="drop-zone">
+            <strong>支持 Ctrl+V 直接粘贴群聊二维码截图</strong>，或将二维码图片拖放到此处自动识别
+          </div>
+
+          <div class="url-bar">
+            <input
+              type="url"
+              id="qrUrlInput"
+              class="input"
+              placeholder="或粘贴签到链接（https://courses.tongji.edu.cn/...forscan...）"
+            />
+            <button class="btn btn-primary btn-lg" id="btnRunSign">一键批量签到</button>
+          </div>
+
+          <!-- 签到进度与结果 -->
+          <div id="resultSection" class="result-section hidden">
+            <div class="result-summary">
+              <span id="resultSummaryText">准备就绪</span>
+              <div class="result-actions">
+                <button class="btn btn-primary btn-sm hidden" id="btnRetryFailed">仅补签失败账号</button>
+              </div>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="resultProgressFill"></div>
+            </div>
+            <div id="resultList" class="result-list"></div>
+          </div>
+        </section>
+
+        <!-- 签到历史 -->
+        <section class="card panel-history">
+          <div class="section-header">
+            <div class="section-title">
+              <span class="accent-bar"></span>
+              <h2>签到历史</h2>
+              <span class="badge" id="historyCountBadge">0 条</span>
+            </div>
+            <button class="link-btn danger" id="btnClearHistory">清空历史</button>
+          </div>
+          <div id="historyList" class="history-list"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- 添加账号弹窗 -->
+  <div id="addModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3>添加 Canvas 账号</h3>
+      <label class="field">
+        <span>备注名称 *</span>
+        <input id="inputDisplayName" class="input" placeholder="如：张三 / 自己" />
+      </label>
+      <label class="field">
+        <span>分组</span>
+        <input id="inputGroupName" class="input" placeholder="默认分组" value="默认分组" />
+      </label>
+      <label class="field">
+        <span>_canvas_middle_session 或分享链接 *</span>
+        <textarea id="inputAccessToken" class="input textarea" rows="4" placeholder="粘贴 _canvas_middle_session=... 或完整 Cookie 头"></textarea>
+      </label>
+      <div class="modal-footer">
+        <button class="btn btn-soft" data-close="addModal">取消</button>
+        <button class="btn btn-primary" id="btnConfirmAdd">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 导入 BatchTJ JSON 弹窗 -->
+  <div id="importModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3>导入 BatchTJ JSON / Cookie</h3>
+      <p class="modal-desc">100% 兼容「同济绳网」鸿蒙/安卓版与 BatchTJ 导出的 <code>{"users":[...]}</code>，也支持直接粘贴单条 Cookie。</p>
+      <textarea id="inputImportRaw" class="input textarea" rows="6" placeholder='{"users":[{"displayName":"张三","accessToken":"_canvas_middle_session=..."}]}'></textarea>
+      <div class="modal-footer">
+        <button class="btn btn-soft" data-close="importModal">取消</button>
+        <button class="btn btn-primary" id="btnConfirmImport">立即导入</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <canvas id="qrCanvas" hidden></canvas>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

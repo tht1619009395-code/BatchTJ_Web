@@ -1,0 +1,10 @@
+{
+  "name": "batchtj-web",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "BatchTJ Web — 同济大学 Canvas 课堂批量扫码签到网页版（与同济绳网鸿蒙/安卓版 100% 互通）",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test.mjs"
+  }
+}
