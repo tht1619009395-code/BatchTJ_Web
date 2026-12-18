@@ -13,6 +13,11 @@ let scanRafId = null;
 
 const $ = id => document.getElementById(id);
 
+function apiUrl(pathname) {
+  const qs = window.location.search || '';
+  return qs ? `${pathname}${qs}` : pathname;
+}
+
 function loadJson(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -199,7 +204,7 @@ function escapeHtml(s) {
 async function verifySingleAccount(acc) {
   showToast(`正在校验 ${acc.displayName}…`);
   try {
-    const resp = await fetch('/api/verify', {
+    const resp = await fetch(apiUrl('/api/verify'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ accessToken: acc.accessToken })
@@ -232,7 +237,7 @@ async function runBatchSign(qrUrl, targets, isRetry = false) {
   $('btnRunSign').disabled = true;
 
   try {
-    const resp = await fetch('/api/sign-batch', {
+    const resp = await fetch(apiUrl('/api/sign-batch'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ qrUrl: url, accounts: targets })
@@ -439,7 +444,7 @@ function init() {
     let ok = 0;
     await Promise.all(selected.map(async acc => {
       try {
-        const resp = await fetch('/api/verify', {
+        const resp = await fetch(apiUrl('/api/verify'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ accessToken: acc.accessToken })
